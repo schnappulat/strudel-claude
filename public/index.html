@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>Strudel + Claude</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%23d97757%22/%3E%3C/svg%3E">
+  <script src="/strudel/index.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Strudel <span>+ Claude</span></h1>
+    <div class="controls">
+      <button id="play" title="Abspielen / neu auswerten (Strg+Enter im Editor)">▶<span class="lbl"> Play</span></button>
+      <button id="stop" title="Stoppen (Strg+. im Editor)">■<span class="lbl"> Stop</span></button>
+      <button id="undo" title="Letzte Änderung von Claude zurücknehmen" disabled>↶<span class="lbl"> Rückgängig</span></button>
+      <span id="usage" title="Claude-Anfragen heute (Tageslimit)">–</span>
+      <button id="settings-toggle" title="Autopilot, Stil, Veränderung, Samples, Modell">⚙</button>
+    </div>
+    <div class="controls" id="settings">
+      <label title="Claude verändert das Stück regelmäßig selbst">
+        <input type="checkbox" id="autopilot"> Autopilot alle
+        <select id="interval">
+          <option value="16">16 s</option>
+          <option value="32" selected>32 s</option>
+          <option value="64">64 s</option>
+          <option value="120">2 min</option>
+        </select>
+        <select id="ap-model" title="Modell für den Autopilot. Haiku verbraucht deutlich weniger vom Kontingent.">
+          <option value="haiku" selected>mit Haiku</option>
+          <option value="sonnet">mit Sonnet</option>
+          <option value="opus">mit Opus</option>
+        </select>
+      </label>
+      <details id="style-mix" title="Stil-Prompts aus ~/strudel-claude/prompts, mit Schiebereglern mischbar">
+        <summary>Stil: <span id="style-sum">kein Stil</span></summary>
+        <div id="style-sliders"></div>
+      </details>
+      <label title="Wie stark der Autopilot (und vage Wünsche wie „weiter“) die Musik pro Schritt verändern">
+        Veränderung
+        <input type="range" id="change" min="1" max="5" step="1" value="2">
+        <output id="change-out">klein</output>
+      </label>
+      <label title="Darf Claude selbst Samples aus der Bibliothek auswählen, schneiden und in die Slots laden?">
+        Samples
+        <select id="libaccess">
+          <option value="off">aus</option>
+          <option value="chat" selected>nur Chat</option>
+          <option value="all">Chat + Autopilot</option>
+        </select>
+      </label>
+      <label title="Modell für deine Chat-Anfragen. Sonnet: ausgewogen, Haiku: schneller, Opus: gründlicher, aber langsamer">
+        Modell
+        <select id="model">
+          <option value="sonnet" selected>Sonnet</option>
+          <option value="haiku">Haiku</option>
+          <option value="opus">Opus</option>
+        </select>
+      </label>
+      <button type="button" id="help-open" title="Kurze Anleitung zur App">? Anleitung</button>
+      <a class="source-link" href="/source.zip" download title="Quellcode dieser App herunterladen (AGPL-3.0)">Quellcode (AGPL)</a>
+    </div>
+  </header>
+  <details id="radio-panel" open>
+  <summary title="Funksprüche von LiveATC in die Musik mischen">
+    <span class="radio-title">📻 Funk</span>
+    <span id="radio-led" title="leuchtet bei einem Funkspruch"></span>
+    <span id="radio-now">aus</span>
+  </summary>
+  <div id="radio-bar">
+    <span id="radio-channels"></span>
+    <button id="radio-off" title="Alle Kanäle ausschalten">alle aus</button>
+    <input id="radio-add" size="22" placeholder="+ LiveATC-Link hinzufügen" title="hlisten.php?mount=…-Link oder Kanalname einfügen, Enter">
+    <label>Lautstärke <input type="range" id="radio-volume" min="0" max="1" step="0.05"></label>
+    <label>Klang
+      <select id="radio-tone"><option value="funk">Funkgerät</option><option value="klar">klar</option></select>
+    </label>
+    <label>Echo <input type="range" id="radio-echo" min="0" max="1" step="0.05"></label>
+    <label>Hall <input type="range" id="radio-reverb" min="0" max="1" step="0.05"></label>
+    <label title="So stark wird die Musik abgesenkt, solange jemand funkt">Musik ducken <input type="range" id="radio-duck" min="0" max="1" step="0.05"></label>
+  </div>
+  </details>
+  <details id="sample-panel">
+    <summary>🎛 Samples <span class="hint">eigene Dateien als s("smp1") … s("smp5")</span></summary>
+    <div id="library">
+      <div class="lib-head">
+        <span>📁 Bibliothek auf dem Pi</span>
+        <select id="lib-bank"><option value="">Ordner wählen …</option></select>
+        <input id="lib-filter" type="search" placeholder="suchen …" size="12">
+      </div>
+      <div id="lib-files"></div>
+    </div>
+    <div id="sample-slots"></div>
+  </details>
+  <main>
+    <section id="editor-pane">
+      <strudel-editor id="repl"></strudel-editor>
+      <div id="keybar" aria-label="Zeichen für den Code">
+        <button type="button" id="apply" title="Code auswerten (wie Strg+Enter)">▶ Übernehmen</button>
+      </div>
+      <div id="status">Lade Klänge …</div>
+    </section>
+    <aside id="chat-pane">
+      <div id="messages">
+        <div class="msg claude">Hallo! Sag mir in normaler Sprache, was du hören willst, z. B. „mach einen ruhigen Lo-Fi-Beat“, „Bass eine Oktave tiefer“ oder „mehr Hall auf die Akkorde“. Ich ändere den Code und spiele ihn sofort ab. Erst einmal auf ▶ Play klicken, damit der Browser Ton ausgeben darf.</div>
+      </div>
+      <form id="chat-form">
+        <textarea id="input" rows="3" placeholder="Was soll passieren? (Enter = senden, Umschalt+Enter = neue Zeile)"></textarea>
+        <button type="submit" id="send">Senden</button>
+      </form>
+    </aside>
+  </main>
+  <nav id="tabs">
+    <button type="button" data-view="code" class="active">Code</button>
+    <button type="button" data-view="chat">Chat<span id="chat-dot"></span></button>
+  </nav>
+  <dialog id="help">
+    <form method="dialog" class="help-close"><button aria-label="Schließen">×</button></form>
+    <h2>So funktioniert die App</h2>
+    <h3>Grundprinzip</h3>
+    <p>Du sagst Claude in normalen Worten, was du hören willst. Claude schreibt daraus Strudel-Code, und die Musik ändert sich sofort.</p>
+    <h3>Los geht's</h3>
+    <ol>
+      <li>Tippe auf <b>▶</b>. Der Browser braucht diesen ersten Klick, bevor er Ton ausgeben darf.</li>
+      <li>Schreib unten eine Anweisung, z. B. „mach einen ruhigen Lo-Fi-Beat“, „Bass tiefer“, „mehr Hall auf die Akkorde“ oder „lass die Drums kurz weg“.</li>
+      <li>Gefällt dir eine Änderung nicht, tippe auf <b>↶</b>. Dann kommt die vorige Fassung zurück.</li>
+    </ol>
+    <h3>Knöpfe oben</h3>
+    <ul>
+      <li><b>▶ / ■</b>: Musik starten oder stoppen.</li>
+      <li><b>↶</b>: Die letzte Änderung von Claude zurücknehmen.</li>
+      <li><b>12/500</b>: So viele Claude-Anfragen wurden heute schon gestellt, von höchstens 500 am Tag.</li>
+    </ul>
+    <h3>Einstellungen (⚙)</h3>
+    <ul>
+      <li><b>Autopilot:</b> Claude verändert das Stück regelmäßig von selbst, so stark, wie der Regler „Veränderung“ es vorgibt. Nach 30 Minuten ohne Eingabe schaltet er sich ab.</li>
+      <li><b>Stil:</b> eine dauerhafte Stilvorgabe, z. B. „ambient“ oder „dub reggae“. Mit den Schiebereglern kannst du mehrere Stile mischen; der Stil mit dem größten Anteil gibt Tempo und Groove vor, die anderen färben. Schreib danach „bau das Startgerüst“, dann beginnt Claude ein passendes Stück.</li>
+      <li><b>Veränderung:</b> wie stark der Autopilot die Musik pro Schritt verändert, von „kaum merklich“ bis „radikal“. Gilt auch für vage Wünsche wie „weiter“ oder „überrasch mich“.</li>
+      <li><b>Samples:</b> Legt fest, ob Claude selbst Klänge aus deiner Sample-Bibliothek holen darf: gar nicht, nur auf Anfrage im Chat oder auch im Autopilot.</li>
+      <li><b>Modell:</b> gilt für deine Chat-Anfragen; der Autopilot hat ein eigenes Modell gleich neben seinem Intervall (Standard Haiku, schont das Kontingent). Sonnet ist der Standard. Haiku antwortet schneller und denkt einfacher, Opus ist gründlicher, braucht aber länger.</li>
+    </ul>
+    <h3>📻 Funk</h3>
+    <p>Echter Flugfunk von Flughäfen, live in die Musik gemischt. Du schaltest Kanäle selbst ein oder sagst es Claude: „schalte Tokio dazu“, „Funk leiser und mit Hall“.</p>
+    <h3>🎵 Samples</h3>
+    <ul>
+      <li><b>Bibliothek:</b> Alle Klänge auf dem Pi. Mit ▶ hörst du einen Klang vor. Tippst du auf den Namen, wird er in den Code eingefügt. Über das Auswahlfeld legst du ihn in einen Slot.</li>
+      <li><b>Slots smp1–smp5:</b> Hier liegen deine eigenen Klänge, aus der Bibliothek oder als Datei vom Gerät. Mit den Reglern stellst du Ausschnitt, Tempo und Rückwärtslauf ein. Claude kann die Slots auch selbst füllen, z. B. bei „bau die Schleiereule als Einwurf ein“.</li>
+    </ul>
+    <h3>Code selbst ändern</h3>
+    <p>Du kannst den Code auch direkt bearbeiten. Mit <b>▶ Übernehmen</b> oder Strg+Enter wird er ausgewertet. Auf dem Handy hilft die Zeichenleiste über der Tastatur mit Klammern und Anführungszeichen. Unten wechselst du zwischen <b>Code</b> und <b>Chat</b>.</p>
+    <h3>Tipps</h3>
+    <ul>
+      <li>Lieber kleine Schritte: „Hi-Hats etwas leiser“ funktioniert besser als „mach alles anders“.</li>
+      <li>Du kannst Claude auch Fragen stellen, z. B. „was macht .lpf?“, ohne dass sich die Musik ändert.</li>
+      <li>Alle Gäste teilen sich das Tageslimit; jede Person hört ihr eigenes Stück.</li>
+    </ul>
+    <h3>Lizenz und Quellcode</h3>
+    <p>Die App baut auf <a href="https://strudel.cc" target="_blank" rel="noopener">Strudel</a> auf und steht wie Strudel unter der <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">GNU AGPL 3.0</a>. Den vollständigen Quellcode dieser App kannst du hier herunterladen: <a href="/source.zip" download>strudel-claude-source.zip</a>. Den Quellcode von Strudel selbst gibt es unter <a href="https://codeberg.org/uzu/strudel" target="_blank" rel="noopener">codeberg.org/uzu/strudel</a>. Die Musik, die du hier erzeugst, gehört dir; die Lizenz betrifft nur den Programmcode.</p>
+  </dialog>
+  <script src="/radio.js"></script>
+  <script src="/samplepads.js"></script>
+  <script src="/library.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

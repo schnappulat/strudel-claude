@@ -1,0 +1,16 @@
+{
+  "name": "strudel-claude",
+  "version": "1.0.0",
+  "main": "server.mjs",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "AGPL-3.0-or-later",
+  "description": "Strudel + Claude: Live-Coding von Musik per natürlicher Sprache",
+  "dependencies": {
+    "@strudel/repl": "^1.3.0"
+  },
+  "private": true
+}

@@ -1,0 +1,21 @@
+# Optionaler Autostart beim Booten. Einrichten mit:
+#   sudo cp ~/strudel-claude/strudel-claude.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now strudel-claude
+# (vorher USER durch den eigenen Benutzernamen ersetzen und "sc stop", damit die Ports frei sind)
+[Unit]
+Description=Strudel + Claude Live-Coding (~/strudel-claude)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=USER
+Group=USER
+WorkingDirectory=/home/USER/strudel-claude
+Environment=HOME=/home/USER
+Environment=PATH=/home/USER/.local/bin:/home/USER/.local/node/bin:/usr/bin:/bin
+ExecStart=/home/USER/.local/node/bin/node /home/USER/strudel-claude/server.mjs
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

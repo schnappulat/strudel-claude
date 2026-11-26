@@ -104,9 +104,10 @@ const SYN = {
 };
 // Passende Wörter, wenn die Anfrage selbst nichts hergibt (z. B. im Autopilot)
 const STYLE_WORDS = {
-  ambient: ['field', 'atmo', 'ambient', 'nature', 'japan', 'wind', 'water', 'bell', 'nebulae', 'organic', 'chill'],
+  ambient: ['field', 'atmo', 'ambient', 'nature', 'japan', 'wind', 'water', 'bell', 'nebulae', 'organic', 'chill', 'choir', 'predigt'],
   'dub-reggae': ['dub', 'siren', 'rim', 'conga', 'chant', 'vocal', 'shout', 'timbale', 'cowbell', 'crackle'],
   'minimal-techno-hawtin': ['techno', 'minimal', 'acid', '303', '808', '909', 'perc', 'clap', 'snare', 'vocal'],
+  'acid-techno': ['acid', '303', 'techno', '909', 'industrial', 'machine', 'noise', 'printer', 'factory', 'vocal'],
 };
 
 function libraryFiles() {

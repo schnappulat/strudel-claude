@@ -79,11 +79,12 @@ bestimmten Stücke nach.
 
 | Stil | Datei | Quellen |
 |---|---|---|
-| Ambient | `prompts/ambient.md` | Aslan & Şahin Topal: „Ambient Music as Sonic Ambiance“ |
+| Ambient | `prompts/ambient.md` | Aslan & Şahin Topal (2026): „Ambient Music as Sonic Ambiance: Space, Atmosphere, and Sound“, *Journal of Music Research Online* 16, <https://doi.org/10.20851/hbnqfs66>; Rupert Till (2017): „Ambient Music“, in: Partridge & Moberg (Hg.), *The Bloomsbury Handbook of Religion and Popular Music*, London: Bloomsbury, S. 327–337 |
 | Dub Reggae | `prompts/dub-reggae.md` | Martin Pfleiderer: „Riddim & Sound“; Jan Herbst (2016): „Dub Reggae – das virtuelle Mischpult als Instrument“ |
-| Dub Techno (Gespenst) | `prompts/dub-techno-gespenst.md` | Koçer (2024): „Noise as a Spectre in Dub Techno“ |
-| Dub Techno (orphisch) | `prompts/dub-techno-orphisch.md` | Koçer (2024): „Noise as a Spectre in Dub Techno“; Koçer: „Dub Techno as Orphic Experience“ (Masterarbeit) |
+| Dub Techno (Gespenst) | `prompts/dub-techno-gespenst.md` | Bahadirhan Koçer (2024): „Noise as a Spectre in Dub Techno“ |
+| Dub Techno (orphisch) | `prompts/dub-techno-orphisch.md` | Bahadirhan Koçer (2024): „Noise as a Spectre in Dub Techno“; Bahadirhan Koçer: „Dub Techno as Orphic Experience“ (Masterarbeit) |
 | Minimal Techno (Hawtin) | `prompts/minimal-techno-hawtin.md` | Nicolas Bougaïeff (2013): „An Approach to Composition Based on a Minimal Techno Case Study“, Dissertation, University of Huddersfield, <https://eprints.hud.ac.uk/id/eprint/18067/> (Kapitel Minimal-Music-Geschichte, Plastikman Live, Analyse von „Plasticine“); ergänzend Philip Sherburne: „Digital Discipline: Minimalism in House and Techno“, in: Cox & Warner (Hg.), *Audio Culture* |
+| Acid Techno | `prompts/acid-techno.md` | Rick Bull (1997): „The Aesthetics of Acid“, <https://www.snarl.org/youth/rickacid.pdf>; Botond Vitos (2014): „Along the Lines of the Roland TB-303: Three Perversions of Acid Techno“, *Dancecult* 6(1), <https://doi.org/10.12801/1947-5403.2014.06.01.14>; Jonathan Postawka (2024): „Was ist Acid Techno?“, systmus, Universität Hamburg, <https://systmus.blogs.uni-hamburg.de/was-ist-acid-techno/> |
 
 Musik-Software: [Strudel](https://strudel.cc) (AGPL-3.0). Drumcomputer-Samples lädt Strudel zur Laufzeit aus der
 Sammlung tidal-drum-machines (über [dough-samples](https://github.com/felixroos/dough-samples)).
@@ -95,7 +96,7 @@ Sammlung tidal-drum-machines (über [dough-samples](https://github.com/felixroos
 | `server.mjs` | HTTP/HTTPS-Server, Prompt-Aufbau, Aufruf von `claude`, Tageslimit, Sample-Suche, Auslieferung |
 | `analyze.mjs` | Analyse der Audiodateien und Index-Verwaltung |
 | `prompt.md` | Grund-Anweisungen an Claude: Strudel-Kurzreferenz, Antwortformat, Regeln |
-| `prompts/*.md` | Stil-Prompts (Ambient, Dub Reggae, Dub Techno, Minimal Techno), in der App mischbar |
+| `prompts/*.md` | Stil-Prompts (Ambient, Dub Reggae, Dub Techno, Minimal Techno, Acid Techno), in der App mischbar |
 | `public/index.html` | Oberfläche und eingebaute Anleitung |
 | `public/app.js` | Chat, Editor, Autopilot, Einstellungen, Stilmischer, Übernahme von Claudes Antworten |
 | `public/radio.js` | Funk-Plugin: LiveATC-Streams mit Funkgeräte-Klang, Echo, Hall, Ducking |

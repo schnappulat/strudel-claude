@@ -71,6 +71,23 @@ Eingabe schaltet sich der Autopilot ab.
 - Ob Claude die Bibliothek nutzen darf, regelt die Einstellung „Samples“ (aus / nur Chat / Chat
   und Autopilot).
 
+## Stile und ihre Quellen
+
+Jeder Stil-Prompt in `prompts/` fasst wissenschaftliche Arbeiten über die jeweilige Musikrichtung zusammen und
+übersetzt sie in Arbeitsanweisungen für Strudel. Die Prompts beschreiben Arbeitsweisen und Klang, sie bauen keine
+bestimmten Stücke nach.
+
+| Stil | Datei | Quellen |
+|---|---|---|
+| Ambient | `prompts/ambient.md` | Aslan & Şahin Topal: „Ambient Music as Sonic Ambiance“ |
+| Dub Reggae | `prompts/dub-reggae.md` | Martin Pfleiderer: „Riddim & Sound“; Jan Herbst (2016): „Dub Reggae – das virtuelle Mischpult als Instrument“ |
+| Dub Techno (Gespenst) | `prompts/dub-techno-gespenst.md` | Koçer (2024): „Noise as a Spectre in Dub Techno“ |
+| Dub Techno (orphisch) | `prompts/dub-techno-orphisch.md` | Koçer (2024): „Noise as a Spectre in Dub Techno“; Koçer: „Dub Techno as Orphic Experience“ (Masterarbeit) |
+| Minimal Techno (Hawtin) | `prompts/minimal-techno-hawtin.md` | Nicolas Bougaïeff (2013): „An Approach to Composition Based on a Minimal Techno Case Study“, Dissertation, University of Huddersfield, <https://eprints.hud.ac.uk/id/eprint/18067/> (Kapitel Minimal-Music-Geschichte, Plastikman Live, Analyse von „Plasticine“); ergänzend Philip Sherburne: „Digital Discipline: Minimalism in House and Techno“, in: Cox & Warner (Hg.), *Audio Culture* |
+
+Musik-Software: [Strudel](https://strudel.cc) (AGPL-3.0). Drumcomputer-Samples lädt Strudel zur Laufzeit aus der
+Sammlung tidal-drum-machines (über [dough-samples](https://github.com/felixroos/dough-samples)).
+
 ## Dateien
 
 | Datei | Inhalt |
@@ -78,7 +95,7 @@ Eingabe schaltet sich der Autopilot ab.
 | `server.mjs` | HTTP/HTTPS-Server, Prompt-Aufbau, Aufruf von `claude`, Tageslimit, Sample-Suche, Auslieferung |
 | `analyze.mjs` | Analyse der Audiodateien und Index-Verwaltung |
 | `prompt.md` | Grund-Anweisungen an Claude: Strudel-Kurzreferenz, Antwortformat, Regeln |
-| `prompts/*.md` | Stil-Prompts (Ambient, Dub Reggae, Dub Techno …), in der App mischbar |
+| `prompts/*.md` | Stil-Prompts (Ambient, Dub Reggae, Dub Techno, Minimal Techno), in der App mischbar |
 | `public/index.html` | Oberfläche und eingebaute Anleitung |
 | `public/app.js` | Chat, Editor, Autopilot, Einstellungen, Stilmischer, Übernahme von Claudes Antworten |
 | `public/radio.js` | Funk-Plugin: LiveATC-Streams mit Funkgeräte-Klang, Echo, Hall, Ducking |

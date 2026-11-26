@@ -106,6 +106,7 @@ const SYN = {
 const STYLE_WORDS = {
   ambient: ['field', 'atmo', 'ambient', 'nature', 'japan', 'wind', 'water', 'bell', 'nebulae', 'organic', 'chill'],
   'dub-reggae': ['dub', 'siren', 'rim', 'conga', 'chant', 'vocal', 'shout', 'timbale', 'cowbell', 'crackle'],
+  'minimal-techno-hawtin': ['techno', 'minimal', 'acid', '303', '808', '909', 'perc', 'clap', 'snare', 'vocal'],
 };
 
 function libraryFiles() {

@@ -56,7 +56,7 @@ const MidiClock = (() => {
   }
 
   // ---- Gerät als Master ----
-  const ext = { running: false, n: -1, times: [], count: 0, bpm: null, err: 0, errAvg: 0, lastTick: 0 };
+  const ext = { running: false, n: -1, times: [], arrivals: [], count: 0, bpm: null, err: 0, errAvg: 0, lastTick: 0 };
   let codeCps = null; // Tempo, das der Code zuletzt gesetzt hat (gilt wieder, sobald das Gerät nicht mehr Master ist)
   let origSetCps = null;
   const following = () => mode === 'extern' && ext.bpm && performance.now() - ext.lastTick < 1500;
@@ -77,9 +77,20 @@ const MidiClock = (() => {
     else if (!sched()?.started) app.start();
   }
 
+  // Tempo aus dem Abstand der Impulse. Die Zeitstempel des Geräts können gebündelt oder 0 sein; dann zählt die Ankunftszeit.
+  function tempoOf(times) {
+    const n = times.length - 1;
+    const bpm = (t) => (t[t.length - 1] - t[0] > 0 ? 60000 / (((t[t.length - 1] - t[0]) / n) * 24) : NaN);
+    for (const t of [times, ext.arrivals]) {
+      const v = bpm(t.slice(-times.length));
+      if (v >= 30 && v <= 300) return v;
+    }
+    return null;
+  }
+
   function follow(sc, ts) {
-    const span = (ext.times[ext.times.length - 1] - ext.times[0]) / (ext.times.length - 1); // ms je Impuls
-    const bpm = 60000 / (span * 24);
+    const bpm = tempoOf(ext.times);
+    if (bpm === null) return; // unplausibel: Strudel behält sein Tempo
     ext.bpm = ext.bpm ? ext.bpm * 0.7 + bpm * 0.3 : bpm;
     let cps = ext.bpm / 240;
     if (ext.running && sc.started && ext.n >= 0) {
@@ -87,11 +98,13 @@ const MidiClock = (() => {
       const heard = sc.now() - (sc.latency ?? 0.1) * sc.cps - ((performance.now() - ts) / 1000) * sc.cps;
       let err = ext.n / TICKS + (offset / 1000) * sc.cps - heard;
       err -= Math.round(err);
-      ext.err = err;
-      ext.errAvg = ext.errAvg * 0.8 + err * 0.2;
-      cps *= 1 + Math.max(-0.08, Math.min(0.08, 1.2 * ext.errAvg)); // Tempo leicht anpassen, bis die Phase passt
+      if (Number.isFinite(err)) {
+        ext.err = err;
+        ext.errAvg = ext.errAvg * 0.8 + err * 0.2;
+        cps *= 1 + Math.max(-0.08, Math.min(0.08, 1.2 * ext.errAvg)); // Tempo leicht anpassen, bis die Phase passt
+      }
     }
-    if (Math.abs(cps - sc.cps) / sc.cps > 0.0005) origSetCps(cps);
+    if (Number.isFinite(cps) && cps > 0.01 && Math.abs(cps - sc.cps) / sc.cps > 0.0005) origSetCps(cps);
   }
 
   function onRealtime(status, ts) {
@@ -100,9 +113,12 @@ const MidiClock = (() => {
     const sc = sched();
     if (!sc) return;
     if (status === 0xf8) {
-      ext.lastTick = performance.now();
+      const now = performance.now();
+      if (now - ext.lastTick > 300) { ext.times = []; ext.arrivals = []; ext.count = 0; } // Takt war weg: alte Impulse verwerfen
+      ext.lastTick = now;
       ext.times.push(ts);
-      if (ext.times.length > 48) ext.times.shift();
+      ext.arrivals.push(now);
+      if (ext.times.length > 48) { ext.times.shift(); ext.arrivals.shift(); }
       if (ext.running) ext.n++;
       if (++ext.count % 6 === 0 && ext.times.length >= 24) follow(sc, ts);
     } else if (status === 0xfa) {
@@ -111,7 +127,8 @@ const MidiClock = (() => {
     } else if (status === 0xfb) {
       ext.running = true;
       playback('start');
-    } else if (status === 0xfc) {
+    } else if (status === 0xfc && ext.running) {
+      // Nur der Wechsel von Lauf zu Stopp zählt: Geräte, die im Stillstand wiederholt Stopp senden, sollen Play nicht abwürgen
       ext.running = false;
       playback('stop');
     }
@@ -133,7 +150,7 @@ const MidiClock = (() => {
     if (next === mode) return;
     if (mode === 'intern') haltOutput(); // dem Gerät nicht ohne Taktgeber weiterlaufen lassen
     if (mode === 'extern') {
-      Object.assign(ext, { running: false, n: -1, times: [], count: 0, bpm: null });
+      Object.assign(ext, { running: false, n: -1, times: [], arrivals: [], count: 0, bpm: null });
       if (origSetCps && codeCps) origSetCps(codeCps);
     }
     mode = next;
@@ -180,6 +197,7 @@ const MidiClock = (() => {
         text = `♩ ${ext.bpm.toFixed(1)} BPM von ${dev}, ${ext.running ? 'läuft' : 'Stopp'}${ms === null ? '' : `, Abweichung ${ms > 0 ? '+' : ''}${ms} ms`}`;
       }
     }
+    if (text && mode !== 'off' && window.getAudioContext?.().state === 'suspended') text += ' · Ton gesperrt: einmal ▶ tippen';
     el.textContent = text;
     return text;
   }
@@ -189,7 +207,7 @@ const MidiClock = (() => {
     $('clock-offset').value = offset;
     $('clock-mode').addEventListener('change', () => setMode($('clock-mode').value));
     $('clock-dev').addEventListener('change', () => {
-      if (mode === 'extern') { devIn = $('clock-dev').value; localStorage.setItem('clockIn', devIn); Object.assign(ext, { times: [], count: 0, bpm: null }); }
+      if (mode === 'extern') { devIn = $('clock-dev').value; localStorage.setItem('clockIn', devIn); Object.assign(ext, { times: [], arrivals: [], count: 0, bpm: null }); }
       else { haltOutput(); devOut = $('clock-dev').value; localStorage.setItem('clockOut', devOut); }
       apply();
     });

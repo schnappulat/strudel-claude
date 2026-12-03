@@ -56,8 +56,12 @@ const Midi = (() => {
   function send(id, data, timestamp) {
     const out = access?.outputs.get(id);
     if (!out || out.state === 'disconnected') return false;
-    out.send(data, timestamp);
-    return true;
+    try {
+      out.send(data, timestamp);
+      return true;
+    } catch {
+      return false; // Port gerade geschlossen o. ä.: Senden darf nie die Musik stören
+    }
   }
   function setClockInput(id, fn) {
     clockIn = id || '';

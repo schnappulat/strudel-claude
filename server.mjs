@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, existsSync, mkdirSync, createReadStream, statSync, readdirSync } from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -273,7 +274,7 @@ function styleBody(id, { lean, minor }) {
 // Liefert {system, user}: Feststehendes (Grundanleitung, Stile, Bankliste) als Systemprompt, damit Claude es bei
 // aufeinanderfolgenden Aufrufen aus dem Cache lesen kann; Veränderliches (Code, Verlauf, Aufgabe) als Anfrage.
 // lean = Autopilot (und dessen Fehlerkorrektur): kürzerer Prompt, weil er sehr oft läuft.
-function buildPrompt({ message, code, error, mode, history, radio, samples, library, style, libAccess = 'chat', change, auto }) {
+function buildPrompt({ message, code, error, mode, history, radio, midi, samples, library, style, libAccess = 'chat', change, auto }) {
   const level = CHANGE[change] ? Number(change) : 2;
   const lean = mode === 'evolve' || !!auto;
   const sys = [SYSTEM_PROMPT];
@@ -311,6 +312,11 @@ function buildPrompt({ message, code, error, mode, history, radio, samples, libr
   parts.push('# Aktueller Code im Editor (läuft gerade, vom Menschen evtl. selbst bearbeitet)\n```\n' + (code || '// leer') + '\n```');
   if (radio) {
     parts.push('# Funk-Plugin (LiveATC)\nZustand (channels = verfügbare Kanäle, on = läuft gerade): ' + JSON.stringify(radio));
+  }
+  const ccs = midi && typeof midi === 'object' ? Object.entries(midi).filter(([n, v]) => /^\d{1,3}$/.test(n) && Number.isFinite(v)).slice(0, 32) : [];
+  if (ccs.length) {
+    parts.push('# MIDI-Regler des Menschen (schon bewegt; Nummer = Wert 0–1)\n' + ccs.map(([n, v]) => `cc(${n}) = ${Number(v).toFixed(2)}`).join(', ') +
+      '\nDer Mensch kann diese Regler nur nutzen, wenn du sie mit cc(Nummer) in den Code einbaust (siehe MIDI-Regler in den Regeln).');
   }
   parts.push('# Eigene Samples des Menschen\n' + (samples?.length ? JSON.stringify(samples)
     : 'Keine geladen. s("smp1") bis s("smp5") nur verwenden, wenn hier welche stehen.'));
@@ -370,19 +376,54 @@ function usageInfo() {
   return { used: usage.count, limit: DAILY_LIMIT };
 }
 
+// Rechenlast des Pi: CPU-Anteil aus /proc/stat (alle 2 s gemessen), Temperatur, Speicher, laufende Claude-Anfragen
+let claudeRunning = 0;
+const loadState = { cpu: null, temp: null, mem: null };
+let lastCpu = null;
+function readCpuTimes() {
+  const f = readFileSync('/proc/stat', 'utf8').split('\n')[0].trim().split(/\s+/).slice(1).map(Number);
+  return { idle: f[3] + (f[4] || 0), total: f.reduce((a, b) => a + b, 0) };
+}
+function sampleLoad() {
+  try {
+    const now = readCpuTimes();
+    if (lastCpu && now.total > lastCpu.total) loadState.cpu = Math.round(100 * (1 - (now.idle - lastCpu.idle) / (now.total - lastCpu.total)));
+    lastCpu = now;
+  } catch { /* kein /proc: keine CPU-Anzeige */ }
+  try { loadState.temp = Math.round(Number(readFileSync('/sys/class/thermal/thermal_zone0/temp', 'utf8')) / 100) / 10; } catch { loadState.temp = null; }
+  loadState.mem = Math.round(100 * (1 - os.freemem() / os.totalmem()));
+}
+sampleLoad();
+setInterval(sampleLoad, 2000).unref();
+
+// Läuft der Browser auf dem Pi selbst? Über den Tunnel kommt auch alles von localhost, dort stehen aber Weiterleitungs-Köpfe.
+function sameMachine(req) {
+  if (req.headers['x-forwarded-for'] || req.headers['cf-connecting-ip']) return false;
+  const addr = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  if (addr === '127.0.0.1' || addr === '::1') return true;
+  return Object.values(os.networkInterfaces()).flat().some((i) => i && i.address === addr);
+}
+function loadInfo(req) {
+  return { ...loadState, load1: Math.round(os.loadavg()[0] * 100) / 100, cores: os.cpus().length, claude: claudeRunning, same: sameMachine(req) };
+}
+
 let lastTokens = null; // Token-Verbrauch der letzten Anfrage, fürs Log
 function askClaude({ system, user }, model) {
   const run = () => new Promise((resolve, reject) => {
     const args = ['-p', '--model', model, '--effort', 'low', '--tools', '', '--setting-sources', '',
       '--strict-mcp-config', '--no-session-persistence', '--output-format', 'json', '--system-prompt', system];
     const child = spawn(CLAUDE, args, { cwd: WORK, stdio: ['pipe', 'pipe', 'pipe'] });
+    claudeRunning++;
+    let counted = true;
+    const uncount = () => { if (counted) { counted = false; claudeRunning--; } };
     let out = '';
     let err = '';
     const timer = setTimeout(() => child.kill('SIGTERM'), TIMEOUT_MS);
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
-    child.on('error', reject);
+    child.on('error', (e) => { uncount(); reject(e); });
     child.on('close', (codeNum) => {
+      uncount();
       clearTimeout(timer);
       try {
         const res = JSON.parse(out);
@@ -445,6 +486,9 @@ async function handler(req, res) {
   if (req.method !== 'GET') return res.writeHead(405).end();
   if (url.pathname === '/api/usage') {
     return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(usageInfo()));
+  }
+  if (url.pathname === '/api/load') {
+    return res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(loadInfo(req)));
   }
   if (url.pathname === '/api/library') {
     return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(scanLibrary()));

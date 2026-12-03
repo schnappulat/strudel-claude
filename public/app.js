@@ -108,7 +108,7 @@ async function ask(body, label) {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...body, code: editor().code, model: body.model || $('model').value, history, radio: Radio.get(), samples: SamplePads.describe(), library: Library.names, style: activeStyles(), change: Number($('change').value), libAccess: $('libaccess').value }),
+      body: JSON.stringify({ ...body, code: editor().code, model: body.model || $('model').value, history, radio: Radio.get(), midi: Midi.seen(), samples: SamplePads.describe(), library: Library.names, style: activeStyles(), change: Number($('change').value), libAccess: $('libaccess').value }),
     });
     const data = await res.json();
     if (data.usage) showUsage(data.usage);
@@ -476,6 +476,27 @@ Radio.onChange((st) => {
   $('radio-now').classList.toggle('on', on.length > 0);
 });
 
+// Text an der Cursorstelle in den Code einfügen (Bibliothek, Klang-Katalog, MIDI-Regler)
+function insertAtCursor(text) {
+  const view = editor()?.editor;
+  if (!view) return;
+  view.dispatch(view.state.replaceSelection(text));
+  setView('code');
+  view.focus();
+}
+window.insertAtCursor = insertAtCursor;
+// Neue Stimme `$: …` ans Ende des Codes setzen, ohne auszuwerten
+window.appendVoice = (text) => {
+  const view = editor()?.editor;
+  if (!view) return;
+  const end = view.state.doc.length;
+  const newline = end && view.state.doc.sliceString(end - 1, end) !== '\n' ? '\n' : '';
+  const insert = `${newline}$: ${text}\n`;
+  view.dispatch({ changes: { from: end, insert }, selection: { anchor: end + insert.length - 1 }, scrollIntoView: true });
+  setView('code');
+  view.focus();
+};
+
 // Bibliothek: Ordner wählen, Dateien vorhören, Code-Namen einfügen oder in einen Slot übernehmen
 let libPreview = null;
 async function initLibrary() {
@@ -522,13 +543,7 @@ function libRow(b, f, n) {
     libPreview = new Audio(Library.url(b, f));
     libPreview.play();
   });
-  row.querySelector('.code').addEventListener('click', () => {
-    const view = editor()?.editor;
-    if (!view) return;
-    view.dispatch(view.state.replaceSelection(`s("${code}")`));
-    setView('code');
-    view.focus();
-  });
+  row.querySelector('.code').addEventListener('click', () => insertAtCursor(`s("${code}")`));
   row.querySelector('select').addEventListener('change', async (e) => {
     const raw = e.target.value;
     e.target.value = '';
@@ -550,6 +565,77 @@ $('lib-bank').addEventListener('change', () => {
 });
 $('lib-filter').addEventListener('input', renderLibrary);
 
+// MIDI-Regler: Gerät wählen, bewegte Regler als Schaltflächen mit Live-Anzeige; Tippen fügt cc(Nummer) ein
+const midiChips = new Map();
+let midiRaf = 0;
+let midiLedTimer = 0;
+function midiSummary() {
+  const el = $('midi-now');
+  const moved = Object.keys(Midi.seen());
+  if (!Midi.supported) el.textContent = 'nicht verfügbar';
+  else if (!Midi.enabled) el.textContent = 'aus';
+  else if (!Midi.devices().length) el.textContent = 'kein Gerät gefunden';
+  else el.textContent = moved.length ? `${moved.length} Regler bewegt` : Midi.devices().map((d) => d.name).join(', ');
+  el.classList.toggle('on', Midi.enabled && Midi.devices().length > 0);
+}
+function renderMidiDevices() {
+  const devs = Midi.devices();
+  const sel = $('midi-input');
+  sel.replaceChildren(new Option('alle Geräte', ''), ...devs.map((d) => new Option(d.name, d.id)));
+  sel.value = devs.some((d) => d.id === Midi.selected) ? Midi.selected : '';
+  sel.hidden = !Midi.enabled;
+  $('midi-enable').hidden = Midi.enabled || !Midi.supported;
+  $('midi-reset').hidden = !Midi.enabled;
+  $('midi-hint').textContent = !Midi.supported
+    ? 'Dieser Browser kann kein Web-MIDI, oder die Seite läuft nicht über https. Chrome, Edge oder Opera über https öffnen.'
+    : !Midi.enabled ? 'Der Controller muss am Gerät hängen, auf dem diese Seite geöffnet ist (nicht am Pi).'
+      : !devs.length ? 'Controller anschließen; er erscheint hier von selbst.'
+        : 'Regler bewegen: Er erscheint unten. Auf die Nummer tippen fügt cc(Nummer) in den Code ein, oder sag Claude „Regler 21 auf den Filter“.';
+  midiSummary();
+}
+function paintMidi() {
+  midiRaf = 0;
+  const seen = Midi.seen();
+  for (const [num, chip] of midiChips) if (!(num in seen)) { chip.el.remove(); midiChips.delete(num); }
+  for (const [num, value] of Object.entries(seen)) {
+    let chip = midiChips.get(num);
+    if (!chip) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'cc';
+      el.title = `Tippen: cc(${num}) in den Code einfügen, z. B. .lpf(cc(${num}).range(200, 4000))`;
+      el.innerHTML = `<span class="n">CC ${num}</span><span class="bar"><i></i></span><span class="v"></span>`;
+      el.addEventListener('click', () => insertAtCursor(`cc(${num})`));
+      $('midi-ccs').append(el);
+      chip = { el, bar: el.querySelector('i'), v: el.querySelector('.v') };
+      midiChips.set(num, chip);
+    }
+    chip.bar.style.width = `${Math.round(value * 100)}%`;
+    chip.v.textContent = value.toFixed(2);
+  }
+}
+Midi.onChange((ev) => {
+  if (!ev) { renderMidiDevices(); paintMidi(); return; }
+  $('midi-led').classList.add('on');
+  clearTimeout(midiLedTimer);
+  midiLedTimer = setTimeout(() => $('midi-led').classList.remove('on'), 120);
+  if (!midiRaf) midiRaf = requestAnimationFrame(() => { paintMidi(); midiSummary(); });
+});
+$('midi-enable').addEventListener('click', async () => {
+  try {
+    await Midi.enable();
+  } catch (e) {
+    $('midi-hint').textContent = `MIDI ließ sich nicht aktivieren: ${e.message}`;
+  }
+});
+$('midi-input').addEventListener('change', () => Midi.select($('midi-input').value));
+$('midi-reset').addEventListener('click', () => Midi.reset());
+renderMidiDevices();
+// Hat der Browser MIDI schon einmal erlaubt, gleich wieder verbinden (ohne neue Rückfrage)
+if (Midi.supported && localStorage.getItem('midiOn') === '1') {
+  navigator.permissions?.query({ name: 'midi' }).then((p) => { if (p.state === 'granted') Midi.enable().catch(() => {}); }).catch(() => {});
+}
+
 (async function init() {
   while (!editor()) await new Promise((r) => setTimeout(r, 50));
   editor().setCode(START_CODE); // die Komponente übernimmt Code im HTML-Kommentar nicht zuverlässig
@@ -557,5 +643,6 @@ $('lib-filter').addEventListener('input', renderLibrary);
   await editor().prebaked;
   SamplePads.restore();
   initLibrary();
+  Sounds.init();
   setStatus('Bereit. ▶ Play oder einfach eine Anweisung schreiben.');
 })();

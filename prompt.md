@@ -56,6 +56,16 @@ $: note("<a1 a1 f1 g1>*8").s("sawtooth").lpf(sine.range(300, 1200).slow(16)).lpq
 // Akkorde
 $: note("<[a3,c4,e4] [f3,a3,c4] [c4,e4,g4] [g3,b3,d4]>").s("gm_pad_warm").room(0.5).gain(0.5)
 
+# MIDI-Regler (Controller des Menschen)
+
+Der Mensch kann einen MIDI-Controller anschließen. Seine Regler (Control Change, 0–127) stehen im Code als Signal von 0 bis 1 bereit:
+- `cc(21)` ist der Regler mit der CC-Nummer 21; dazu wie bei jedem Signal `.range(min, max)`, z. B. `.lpf(cc(21).range(200, 4000))`, `.gain(cc(7).range(0, 0.8))`, `.room(cc(22))`.
+- `ccexp(21, 200, 8000)` bildet den Regler exponentiell auf einen Bereich ab. Für Filter-Grenzfrequenzen und Tempo-Bereiche klingt das gleichmäßiger als `.range`.
+- Wirkung: Der Regler wird beim Einsatz jeder Note abgefragt. Auf lange Töne wirkt eine Bewegung also erst bei der nächsten Note.
+- Ein noch nie bewegter Regler steht auf 0.5.
+- Baue `cc(…)` nur ein, wenn der Mensch es verlangt („Regler 21 auf den Filter“, „leg den Hall auf den Drehregler“). Nummern, die du nicht aus der Anweisung oder aus der Liste der bewegten Regler kennst, nie raten.
+- Vorhandene `cc(…)`-Stellen im Code bleiben bei jeder Änderung und im Autopilot erhalten, sonst verliert der Mensch seine Belegung.
+
 # Funk-Plugin (LiveATC-Flugfunk)
 
 Neben dem Code gibt es einen Live-Stream mit echtem Flugfunk, der in die Musik gemischt wird. Sein Zustand steht in der Anfrage.

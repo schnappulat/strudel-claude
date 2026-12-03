@@ -135,6 +135,42 @@ main { flex: 1; display: flex; min-height: 0; }
 #usage.full { color: var(--error); border-color: var(--error); }
 #settings-toggle, #keybar, #tabs { display: none; }
 
+/* Rechenlast in der Kopfzeile */
+.load-pill { font-size: 12px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; cursor: help; }
+.load-pill[hidden] { display: none; }
+.load-pill.warn { color: #ffb020; border-color: #ffb020; }
+.load-pill.full { color: var(--error); border-color: var(--error); }
+
+/* MIDI-Regler und Klang-Katalog */
+#midi-panel, #sound-panel { border-bottom: 1px solid var(--line); background: #161619; font-size: 13px; }
+#midi-panel > summary { display: flex; align-items: center; gap: 8px; padding: 5px 14px; cursor: pointer; list-style: none; color: var(--muted); }
+#midi-panel > summary::-webkit-details-marker { display: none; }
+#midi-panel > summary::before { content: '▸'; }
+#midi-panel[open] > summary::before { content: '▾'; }
+#sound-panel > summary { padding: 5px 14px; cursor: pointer; color: var(--muted); }
+#sound-panel .hint { margin-left: 8px; font-size: 12px; }
+#midi-led { width: 10px; height: 10px; border-radius: 50%; background: #333; transition: background 0.05s; }
+#midi-led.on { background: #5bc0be; box-shadow: 0 0 8px #5bc0be; }
+#midi-now { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#midi-now.on { color: #5bc0be; }
+#midi-body { padding: 4px 14px 10px; }
+.midi-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted); }
+#midi-ccs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#midi-ccs:empty { display: none; }
+.cc { display: flex; align-items: center; gap: 6px; padding: 3px 8px; font-size: 12px; }
+.cc .n { font-family: monospace; color: var(--accent); }
+.cc .bar { width: 70px; height: 6px; border-radius: 3px; background: #333; overflow: hidden; }
+.cc .bar i { display: block; height: 100%; background: #5bc0be; }
+.cc .v { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+#sounds { padding: 4px 14px 10px; }
+#snd-list { max-height: 40vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+#snd-list:empty { display: none; }
+.snd-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 8px 6px 34px; border-bottom: 1px solid var(--line); }
+.snd-chips button { padding: 1px 8px; font-size: 12px; }
+#snd-status { color: var(--muted); font-size: 12px; }
+#snd-status.error { color: var(--error); }
+#snd-filter { font: inherit; color: var(--text); background: #26262b; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+
 /* Handy im Hochformat: Code oder Chat in voller Höhe, umschaltbar über Reiter unten */
 @media (max-width: 800px) and (orientation: portrait) {
   header { padding: 6px 10px; gap: 6px; }
@@ -147,10 +183,11 @@ main { flex: 1; display: flex; min-height: 0; }
   body.settings-open #settings { display: flex; }
   body.settings-open #settings-toggle { border-color: var(--accent); }
   #settings-toggle { display: inline-block; }
-  #radio-panel > summary, #sample-panel summary { padding: 5px 10px; }
-  #sample-panel[open], #radio-panel[open] { max-height: 55dvh; overflow-y: auto; }
-  #sample-panel > summary, #radio-panel > summary { position: sticky; top: 0; z-index: 1; background: inherit; }
-  #lib-files { max-height: none; }
+  #radio-panel > summary, #sample-panel summary, #midi-panel > summary, #sound-panel > summary { padding: 5px 10px; }
+  #sample-panel[open], #radio-panel[open], #midi-panel[open], #sound-panel[open] { max-height: 55dvh; overflow-y: auto; }
+  #sample-panel > summary, #radio-panel > summary, #midi-panel > summary, #sound-panel > summary { position: sticky; top: 0; z-index: 1; background: inherit; }
+  #lib-files, #snd-list { max-height: none; }
+  .load-pill { font-size: 11px; padding: 2px 6px; max-width: 26vw; overflow: hidden; text-overflow: ellipsis; }
   main { flex-direction: column; }
   #chat-pane { width: auto; flex: 0 0 auto; border-left: 0; border-top: 1px solid var(--line); }
   #chat-form { padding: 6px; }

@@ -16,6 +16,8 @@
       <button id="stop" title="Stoppen (Strg+. im Editor)">■<span class="lbl"> Stop</span></button>
       <button id="undo" title="Letzte Änderung von Claude zurücknehmen" disabled>↶<span class="lbl"> Rückgängig</span></button>
       <span id="usage" title="Claude-Anfragen heute (Tageslimit)">–</span>
+      <span id="load-client" class="load-pill" title="Rechenlast dieses Rechners">🖥 …</span>
+      <span id="load-pi" class="load-pill" title="Rechenlast des Raspberry Pi" hidden></span>
       <button id="settings-toggle" title="Autopilot, Stil, Veränderung, Samples, Modell">⚙</button>
     </div>
     <div class="controls" id="settings">
@@ -93,6 +95,35 @@
     </div>
     <div id="sample-slots"></div>
   </details>
+  <details id="midi-panel">
+    <summary title="Drehregler und Fader eines MIDI-Controllers im Code verwenden">
+      <span class="radio-title">🎚 MIDI</span>
+      <span id="midi-led"></span>
+      <span id="midi-now">aus</span>
+    </summary>
+    <div id="midi-body">
+      <div class="midi-bar">
+        <button type="button" id="midi-enable" title="Der Browser fragt nach der Erlaubnis für MIDI-Geräte">MIDI aktivieren</button>
+        <select id="midi-input" hidden title="Von welchem Gerät Regler gelten"></select>
+        <button type="button" id="midi-reset" hidden title="Liste der bewegten Regler leeren">Liste leeren</button>
+        <span id="midi-hint"></span>
+      </div>
+      <div id="midi-ccs"></div>
+    </div>
+  </details>
+  <details id="sound-panel">
+    <summary>🔊 Klänge vorhören <span class="hint">Drumcomputer, Synthesizer und Instrumente von Strudel, ohne den Code zu ändern</span></summary>
+    <div id="sounds">
+      <div class="lib-head">
+        <select id="snd-cat" title="Art der Klänge"></select>
+        <input id="snd-filter" type="search" placeholder="alle durchsuchen …" size="14">
+        <label title="Tonhöhe, in der Synthesizer und Instrumente vorgespielt werden">Lage <select id="snd-root"></select></label>
+        <label>Lautstärke <input type="range" id="snd-vol" min="0.1" max="1" step="0.05"></label>
+        <span id="snd-status"></span>
+      </div>
+      <div id="snd-list"></div>
+    </div>
+  </details>
   <main>
     <section id="editor-pane">
       <strudel-editor id="repl"></strudel-editor>
@@ -147,6 +178,18 @@
       <li><b>Bibliothek:</b> Alle Klänge auf dem Pi. Mit ▶ hörst du einen Klang vor. Tippst du auf den Namen, wird er in den Code eingefügt. Über das Auswahlfeld legst du ihn in einen Slot.</li>
       <li><b>Slots smp1–smp5:</b> Hier liegen deine eigenen Klänge, aus der Bibliothek oder als Datei vom Gerät. Mit den Reglern stellst du Ausschnitt, Tempo und Rückwärtslauf ein. Claude kann die Slots auch selbst füllen, z. B. bei „bau die Schleiereule als Einwurf ein“.</li>
     </ul>
+    <h3>🔊 Klänge vorhören</h3>
+    <p>Ein Katalog aller Klänge, die Strudel mitbringt: rund 70 Drumcomputer (TR-808, TR-909, LinnDrum …), Synthesizer, Instrumente (Piano, General-MIDI-Soundfonts) und Samples. Mit ▶ hörst du einen Klang an; bei Drumcomputern spielt ▶ einen kurzen Beat, die kleinen Schaltflächen darunter spielen jeden Klang einzeln. Der Code im Editor ändert sich dabei nicht; erst ein Tipp auf den Namen fügt ein Beispiel ein. Die Klänge werden beim ersten Anhören aus dem Netz geladen, das dauert einen Moment.</p>
+    <h3>🎚 MIDI-Regler</h3>
+    <p>Ein MIDI-Controller (USB oder Bluetooth) am Gerät mit der Oberfläche macht seine Drehregler und Fader im Code nutzbar. Voraussetzung ist Chrome, Edge oder Opera und eine https-Verbindung. Auf „MIDI aktivieren“ tippen, dann einen Regler bewegen: Er erscheint mit seiner Nummer. Ein Tipp auf die Nummer fügt <code>cc(21)</code> in den Code ein, Werte von 0 bis 1. Beispiele:</p>
+    <ul>
+      <li><code>.lpf(cc(21).range(200, 4000))</code> oder gleichmäßiger bei Frequenzen <code>.lpf(ccexp(21, 200, 8000))</code></li>
+      <li><code>.gain(cc(7).range(0, 0.8))</code>, <code>.room(cc(22))</code></li>
+      <li>Oder sag Claude: „Regler 21 auf den Filter vom Bass“.</li>
+    </ul>
+    <p>Der Wert wird beim Einsatz jeder Note abgefragt; auf einen lang gehaltenen Ton wirkt eine Reglerbewegung also erst bei der nächsten Note. Ein Regler, den du noch nicht bewegt hast, steht auf 0,5.</p>
+    <h3>Rechenlast oben</h3>
+    <p><b>🖥</b> zeigt den Rechner, auf dem du die Oberfläche geöffnet hast: den CPU-Druck des Systems (ruhig bis kritisch, nur Chrome und Edge am PC), Aussetzer im Ton und die Verzögerung der Oberfläche. Bei Gelb oder Rot hilft es, Hall oder Stimmen zu verringern. <b>🍓</b> zeigt den Raspberry Pi: CPU-Auslastung, und „Claude ×1“, solange eine Anfrage läuft. Mit der Maus darüber siehst du Temperatur, Speicher und Einzelheiten. Läuft die Oberfläche auf dem Pi selbst, gibt es nur eine Anzeige.</p>
     <h3>Code selbst ändern</h3>
     <p>Du kannst den Code auch direkt bearbeiten. Mit <b>▶ Übernehmen</b> oder Strg+Enter wird er ausgewertet. Auf dem Handy hilft die Zeichenleiste über der Tastatur mit Klammern und Anführungszeichen. Unten wechselst du zwischen <b>Code</b> und <b>Chat</b>.</p>
     <h3>Tipps</h3>
@@ -157,11 +200,14 @@
     </ul>
     <h3>Lizenz und Quellcode</h3>
     <p>Die App baut auf <a href="https://strudel.cc" target="_blank" rel="noopener">Strudel</a> auf und steht wie Strudel unter der <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">GNU AGPL 3.0</a>. Den vollständigen Quellcode dieser App kannst du hier herunterladen: <a href="/source.zip" download>strudel-claude-source.zip</a>. Den Quellcode von Strudel selbst gibt es unter <a href="https://codeberg.org/uzu/strudel" target="_blank" rel="noopener">codeberg.org/uzu/strudel</a>. Die Musik, die du hier erzeugst, gehört dir; die Lizenz betrifft nur den Programmcode.</p>
-    <p>Die Stile beruhen auf wissenschaftlichen Arbeiten über die jeweilige Musikrichtung; die Liste der Quellen steht in der README des Quellcodes und auf <a href="https://github.com/kiebitzhab/strudel-claude#stile-und-ihre-quellen" target="_blank" rel="noopener">GitHub</a>.</p>
+    <p>Die Stile beruhen auf wissenschaftlichen Arbeiten über die jeweilige Musikrichtung; die Liste der Quellen steht in der README des Quellcodes und auf <a href="https://github.com/schnappulat/strudel-claude#stile-und-ihre-quellen" target="_blank" rel="noopener">GitHub</a>.</p>
   </dialog>
   <script src="/radio.js"></script>
   <script src="/samplepads.js"></script>
   <script src="/library.js"></script>
+  <script src="/midi.js"></script>
+  <script src="/load.js"></script>
+  <script src="/sounds.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

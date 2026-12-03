@@ -30,6 +30,9 @@ Browser (Strudel-REPL, Web Audio)                    Raspberry Pi
 │ radio.js     Funk (LiveATC)   │   JSON: code,  │  │  Stile, Samples)          │
 │ samplepads.js Slots smp1–5    │   say, radio,  │  ├ claude -p (Abo, ohne Tools)│
 │ library.js   Sample-Bibliothek│   slots        │  └ liefert Dateien aus        │
+│ sounds.js    Klang-Katalog    │                │  ├ /api/load: Last des Pi    │
+│ midi.js      MIDI-Regler cc() │                │                              │
+│ load.js      Rechenlast       │                │                              │
 └───────────────────────────────┘                │ analyze.mjs  Sample-Analyse   │
         ▲  /library/…, /api/clip                 └──────────────────────────────┘
         └──────────── Audiodateien ◄──────────── library/ (Ordner = Klangbank)
@@ -71,6 +74,45 @@ Eingabe schaltet sich der Autopilot ab.
 - Ob Claude die Bibliothek nutzen darf, regelt die Einstellung „Samples“ (aus / nur Chat / Chat
   und Autopilot).
 
+## MIDI-Regler, Klang-Katalog und Rechenlast
+
+### MIDI-Regler (`public/midi.js`)
+
+Drehregler und Fader eines MIDI-Controllers (Control Change) lassen sich im Strudel-Code verwenden. Web-MIDI läuft im
+Browser der jeweiligen Person: Der Controller hängt am Gerät mit der Oberfläche, nicht am Pi. Es braucht Chrome, Edge oder
+Opera und eine sichere Verbindung (https oder localhost); Safari und Firefox ohne Zusatz gehen nicht.
+
+- Im Panel „🎚 MIDI“ aktiviert man MIDI, wählt ein Gerät oder alle, und bewegte Regler erscheinen mit Live-Anzeige.
+  Ein Tipp auf `CC 21` fügt `cc(21)` an der Cursorstelle ein.
+- `cc(21)` ist ein Strudel-Signal von 0 bis 1: `.lpf(cc(21).range(200, 4000))`. `cc(21, 2)` fragt nur Kanal 2.
+  `ccexp(21, 200, 8000)` bildet exponentiell ab (gleichmäßiger für Grenzfrequenzen).
+- Der Wert wird bei jedem Notenbeginn abgefragt, nicht fortlaufend. Ein Regler, der noch nie bewegt wurde, steht auf 0,5.
+- Claude kennt die bewegten Regler (`midi` im Chat-Request) und baut sie auf Zuruf ein („Regler 21 auf den Filter“);
+  die Regeln dazu stehen in `prompt.md`, Abschnitt „MIDI-Regler“.
+- Nicht enthalten: MIDI-Clock, Noten und Ausgabe. Kommt eine Meldung, die nicht Control Change ist, wird sie ignoriert.
+
+### Klang-Katalog (`public/sounds.js`)
+
+Das Panel „🔊 Klänge vorhören“ zeigt alles, was Strudel von Haus aus mitbringt: Drumcomputer (rund 70 Bänke aus
+tidal-drum-machines, Aliasnamen zusammengefasst), Synthesizer, Instrumente (gesampelte und die General-MIDI-Soundfonts) und
+Samples. Die Liste wird beim Öffnen aus Strudels Klangregister (`soundMap`) gelesen; Klänge der eigenen Bibliothek fehlen.
+
+- Gespielt wird direkt über `superdough`, ohne den Editor oder das laufende Stück anzufassen. Ein Klang, der noch nicht
+  geladen ist, wird zuerst stumm geladen, sonst käme der erste Anschlag zu spät und fiele aus.
+- Drumcomputer: ▶ spielt zwei Takte Beat, die Schaltflächen darunter jeden Klang einzeln. Synthesizer und Instrumente spielen
+  einen Lauf aus Grundton, kleiner Terz, Quinte und Oktave (Lage einstellbar), Samples ihre Varianten der Reihe nach.
+- Ein Tipp auf den Namen setzt ein Beispiel als neue `$:`-Stimme ans Ende des Codes, ohne es auszuwerten.
+
+### Rechenlast (`public/load.js`, `GET /api/load`)
+
+- **🖥 Rechner mit der Oberfläche:** Browser dürfen die CPU nicht direkt lesen. Gezeigt werden der CPU-Druck des Systems
+  (Compute Pressure API, nur Chrome und Edge am PC), Tonaussetzer der letzten Minute (`AudioContext.playbackStats`) und die
+  Verzögerung der Oberfläche. Wo ein Browser etwas nicht anbietet, fehlt die Angabe.
+- **🍓 Raspberry Pi:** CPU-Anteil aus `/proc/stat` (alle 2 s gemessen), Temperatur, Speicher und die Zahl laufender
+  Claude-Anfragen. Öffnet man die Oberfläche auf dem Pi selbst, ist es derselbe Rechner und es gibt nur eine Anzeige
+  (erkannt an der Verbindungsadresse; über den Tunnel zählt der Weiterleitungs-Kopf `x-forwarded-for`).
+- Gelb ab Tonaussetzer, hohem CPU-Druck, 70 % CPU oder 70 °C; Rot bei Dauerüberlastung, 90 % CPU oder 80 °C.
+
 ## Stile und ihre Quellen
 
 Jeder Stil-Prompt in `prompts/` fasst wissenschaftliche Arbeiten über die jeweilige Musikrichtung zusammen und
@@ -102,6 +144,9 @@ Sammlung tidal-drum-machines (über [dough-samples](https://github.com/felixroos
 | `public/radio.js` | Funk-Plugin: LiveATC-Streams mit Funkgeräte-Klang, Echo, Hall, Ducking |
 | `public/samplepads.js` | Sample-Slots smp1–smp5, gespeichert in IndexedDB |
 | `public/library.js` | Anmeldung der Bibliothek als Klangbänke, Vorhören, Übernahme in Slots |
+| `public/sounds.js` | Klang-Katalog: Drumcomputer, Synthesizer, Instrumente und Samples von Strudel vorhören |
+| `public/midi.js` | Web-MIDI: Regler als Strudel-Signale `cc(n)` und `ccexp(n, min, max)` |
+| `public/load.js` | Rechenlast-Anzeige für den Rechner mit der Oberfläche und den Pi |
 | `public/style.css` | Gestaltung |
 | `sc` | Steuerung: `sc start | stop | status | log` |
 | `strudel-claude.service` | Vorlage für einen systemd-Dienst |
@@ -113,6 +158,7 @@ Sammlung tidal-drum-machines (über [dough-samples](https://github.com/felixroos
 | `POST /api/chat` | Anweisung an Claude, Antwort als JSON |
 | `GET /api/usage` | Anfragen heute und Tageslimit |
 | `GET /api/library` | Klangbänke und Dateien der Bibliothek |
+| `GET /api/load` | Rechenlast des Pi: `cpu`, `temp`, `mem`, `load1`, `cores`, `claude` (laufende Anfragen), `same` (Browser auf dem Pi selbst) |
 | `GET /api/styles` | verfügbare Stil-Prompts |
 | `GET /api/clip?file=…&start=…&len=…` | Ausschnitt einer großen Audiodatei (höchstens 60 s) |
 | `GET /library/…` | Audiodatei aus der Bibliothek |
@@ -133,5 +179,5 @@ Umgebungsvariablen: `HTTP_PORT` (8090), `HTTPS_PORT` (8443, nur wenn `cert/cert.
 `cert/key.pem` existieren), `CLAUDE_BIN`, `DAILY_LIMIT` (500).
 
 HTTPS ist im Heimnetz nötig, weil Browser Audio-Funktionen und Web-MIDI nur in sicheren Kontexten
-erlauben. Für den Zugang von außen eignet sich ein Tunnel mit vorgeschalteter Anmeldung; die App
+erlauben (das gilt für die Seite, auf der der Controller hängt). Für den Zugang von außen eignet sich ein Tunnel mit vorgeschalteter Anmeldung; die App
 selbst hat keine Benutzerverwaltung.

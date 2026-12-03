@@ -109,6 +109,18 @@
         <span id="midi-hint"></span>
       </div>
       <div id="midi-ccs"></div>
+      <div id="clock-bar" title="MIDI-Clock: wer das Tempo vorgibt, lässt sich jederzeit wechseln">
+        <label>Takt-Master
+          <select id="clock-mode">
+            <option value="off">kein Takt</option>
+            <option value="intern">Strudel (sendet Takt)</option>
+            <option value="extern">Gerät (Strudel folgt)</option>
+          </select>
+        </label>
+        <select id="clock-dev" hidden></select>
+        <label id="clock-offset-label" hidden title="Wenn Strudel gegenüber dem Gerät zu spät klingt (z. B. Bluetooth-Lautsprecher), hier einen positiven Wert eintragen">Versatz <input type="number" id="clock-offset" min="-500" max="500" step="5" value="0"> ms</label>
+        <span id="clock-status"></span>
+      </div>
     </div>
   </details>
   <details id="sound-panel">
@@ -188,6 +200,14 @@
       <li>Oder sag Claude: „Regler 21 auf den Filter vom Bass“.</li>
     </ul>
     <p>Der Wert wird beim Einsatz jeder Note abgefragt; auf einen lang gehaltenen Ton wirkt eine Reglerbewegung also erst bei der nächsten Note. Ein Regler, den du noch nicht bewegt hast, steht auf 0,5.</p>
+    <h3>🎚 MIDI-Clock</h3>
+    <p>Unter <b>Takt-Master</b> legst du fest, wer das Tempo vorgibt, und kannst das jederzeit wechseln, auch während die Musik läuft:</p>
+    <ul>
+      <li><b>Strudel (sendet Takt):</b> Strudel schickt Takt, Start und Stopp an den gewählten Ausgang, z. B. an einen Sequenzer wie den Oxi One. Der Start geht auf den nächsten Taktanfang, damit das Gerät taktgenau mitläuft. Ein Tempowechsel in Strudel (<code>setcpm</code>) wird weitergegeben.</li>
+      <li><b>Gerät (Strudel folgt):</b> Strudel übernimmt Tempo und Taktlage des Geräts. Start vom Gerät startet das Stück neu bei Anfang, Stopp stoppt es. <code>setcpm</code> im Code hat dann keine Wirkung. Am Gerät muss die Clock-Ausgabe eingeschaltet sein. Beim ersten Mal muss mit ▶ der Ton freigegeben worden sein, sonst bleibt Strudel stumm.</li>
+      <li><b>Versatz:</b> Klingt Strudel gegenüber dem Gerät zu spät (Bluetooth-Lautsprecher, lange Tonwege), trägst du die Verspätung in Millisekunden ein.</li>
+    </ul>
+    <p>Ein Strudel-Zyklus sind vier Schläge, also ein Takt im 4/4. Die Taktlage stimmt, wenn dein Muster ganze Takte lang ist.</p>
     <h3>Rechenlast oben</h3>
     <p><b>🖥</b> zeigt den Rechner, auf dem du die Oberfläche geöffnet hast: den CPU-Druck des Systems (ruhig bis kritisch, nur Chrome und Edge am PC), Aussetzer im Ton und die Verzögerung der Oberfläche. Bei Gelb oder Rot hilft es, Hall oder Stimmen zu verringern. <b>🍓</b> zeigt den Raspberry Pi: CPU-Auslastung, und „Claude ×1“, solange eine Anfrage läuft. Mit der Maus darüber siehst du Temperatur, Speicher und Einzelheiten. Läuft die Oberfläche auf dem Pi selbst, gibt es nur eine Anzeige.</p>
     <h3>Code selbst ändern</h3>
@@ -206,6 +226,7 @@
   <script src="/samplepads.js"></script>
   <script src="/library.js"></script>
   <script src="/midi.js"></script>
+  <script src="/midiclock.js"></script>
   <script src="/load.js"></script>
   <script src="/sounds.js"></script>
   <script src="/app.js"></script>

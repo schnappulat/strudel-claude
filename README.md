@@ -89,7 +89,22 @@ Opera und eine sichere Verbindung (https oder localhost); Safari und Firefox ohn
 - Der Wert wird bei jedem Notenbeginn abgefragt, nicht fortlaufend. Ein Regler, der noch nie bewegt wurde, steht auf 0,5.
 - Claude kennt die bewegten Regler (`midi` im Chat-Request) und baut sie auf Zuruf ein („Regler 21 auf den Filter“);
   die Regeln dazu stehen in `prompt.md`, Abschnitt „MIDI-Regler“.
-- Nicht enthalten: MIDI-Clock, Noten und Ausgabe. Kommt eine Meldung, die nicht Control Change ist, wird sie ignoriert.
+- Nicht enthalten: Noten und Reglerausgabe. Meldungen, die weder Control Change noch Clock sind, werden ignoriert.
+
+### MIDI-Clock (`public/midiclock.js`)
+
+Der **Takt-Master** ist jederzeit wählbar, auch während die Musik läuft (Auswahl im MIDI-Panel, wird im Browser gemerkt):
+
+| Master | Verhalten |
+|---|---|
+| kein Takt | nichts wird gesendet oder ausgewertet |
+| Strudel (sendet Takt) | 24 Impulse je Viertel, dazu Start und Stopp, an einen wählbaren Ausgang. Die Impulse werden 0,2 s im Voraus mit Zeitstempel gesendet und aus der Zyklusposition des Schedulers berechnet; der Zeitgeber läuft in einem Worker und wird in verdeckten Reitern nicht gedrosselt. Start geht auf den nächsten Taktanfang (ein verspäteter Start ließe das Gerät dauerhaft versetzt laufen). Tempowechsel per `setcpm` gehen mit. Stopp, Master-Wechsel und Ausgangswechsel senden Stopp. |
+| Gerät (Strudel folgt) | Tempo aus dem Mittel der letzten 48 Impulse; die Taktlage rastet über eine kleine Tempokorrektur (höchstens ±8 %) ein. Start vom Gerät startet das Stück bei Zyklus 0 neu, Stopp stoppt, Weiter startet ohne Rücksetzen. `setcpm` im Code wird solange ignoriert (der Scheduler wird dafür eingehängt) und gilt nach dem Master-Wechsel wieder. |
+
+- Ein Strudel-Zyklus entspricht vier Schlägen, also 96 Impulsen. Die Taktlage stimmt für Muster in ganzen Takten.
+- **Versatz (ms):** Ausgleich für die Verspätung, mit der Strudel gegenüber dem Gerät klingt (Bluetooth, lange Tonwege).
+- Grenzen: Strudel kennt keine Positionssprünge, deshalb wird die Taktlage bei Stopp und Weiter nur auf ganze Takte genau abgeglichen; die Taktlage-Abweichung steht in der Statuszeile. Songposition (SPP) wird ignoriert.
+- Claude bekommt Master und Tempo mit (`clock` im Chat-Request). Folgt Strudel einem Gerät, ändert Claude das Tempo nicht und verweist auf das Gerät.
 
 ### Klang-Katalog (`public/sounds.js`)
 
@@ -145,7 +160,8 @@ Sammlung tidal-drum-machines (über [dough-samples](https://github.com/felixroos
 | `public/samplepads.js` | Sample-Slots smp1–smp5, gespeichert in IndexedDB |
 | `public/library.js` | Anmeldung der Bibliothek als Klangbänke, Vorhören, Übernahme in Slots |
 | `public/sounds.js` | Klang-Katalog: Drumcomputer, Synthesizer, Instrumente und Samples von Strudel vorhören |
-| `public/midi.js` | Web-MIDI: Regler als Strudel-Signale `cc(n)` und `ccexp(n, min, max)` |
+| `public/midi.js` | Web-MIDI: Regler als Strudel-Signale `cc(n)` und `ccexp(n, min, max)`, Ein- und Ausgänge |
+| `public/midiclock.js` | MIDI-Clock mit wählbarem Master (Strudel sendet oder folgt einem Gerät) |
 | `public/load.js` | Rechenlast-Anzeige für den Rechner mit der Oberfläche und den Pi |
 | `public/style.css` | Gestaltung |
 | `sc` | Steuerung: `sc start | stop | status | log` |

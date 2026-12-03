@@ -108,7 +108,7 @@ async function ask(body, label) {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...body, code: editor().code, model: body.model || $('model').value, history, radio: Radio.get(), midi: Midi.seen(), samples: SamplePads.describe(), library: Library.names, style: activeStyles(), change: Number($('change').value), libAccess: $('libaccess').value }),
+      body: JSON.stringify({ ...body, code: editor().code, model: body.model || $('model').value, history, radio: Radio.get(), midi: Midi.seen(), clock: MidiClock.info(), samples: SamplePads.describe(), library: Library.names, style: activeStyles(), change: Number($('change').value), libAccess: $('libaccess').value }),
     });
     const data = await res.json();
     if (data.usage) showUsage(data.usage);
@@ -209,10 +209,12 @@ input.addEventListener('keydown', (e) => {
 
 $('play').addEventListener('click', () => run());
 $('apply').addEventListener('click', () => run());
-$('stop').addEventListener('click', () => {
+function stopPlayback() {
   editor().stop();
   setStatus('■ gestoppt');
-});
+}
+$('stop').addEventListener('click', stopPlayback);
+window.appPlayback = { start: run, stop: stopPlayback }; // für MIDI-Clock: Start und Stopp vom Gerät
 $('undo').addEventListener('click', async () => {
   if (!undoStack.length) return;
   editor().setCode(undoStack.pop());
@@ -644,5 +646,6 @@ if (Midi.supported && localStorage.getItem('midiOn') === '1') {
   SamplePads.restore();
   initLibrary();
   Sounds.init();
+  MidiClock.init();
   setStatus('Bereit. ▶ Play oder einfach eine Anweisung schreiben.');
 })();

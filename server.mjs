@@ -274,7 +274,7 @@ function styleBody(id, { lean, minor }) {
 // Liefert {system, user}: Feststehendes (Grundanleitung, Stile, Bankliste) als Systemprompt, damit Claude es bei
 // aufeinanderfolgenden Aufrufen aus dem Cache lesen kann; Veränderliches (Code, Verlauf, Aufgabe) als Anfrage.
 // lean = Autopilot (und dessen Fehlerkorrektur): kürzerer Prompt, weil er sehr oft läuft.
-function buildPrompt({ message, code, error, mode, history, radio, midi, samples, library, style, libAccess = 'chat', change, auto }) {
+function buildPrompt({ message, code, error, mode, history, radio, midi, clock, samples, library, style, libAccess = 'chat', change, auto }) {
   const level = CHANGE[change] ? Number(change) : 2;
   const lean = mode === 'evolve' || !!auto;
   const sys = [SYSTEM_PROMPT];
@@ -317,6 +317,14 @@ function buildPrompt({ message, code, error, mode, history, radio, midi, samples
   if (ccs.length) {
     parts.push('# MIDI-Regler des Menschen (schon bewegt; Nummer = Wert 0–1)\n' + ccs.map(([n, v]) => `cc(${n}) = ${Number(v).toFixed(2)}`).join(', ') +
       '\nDer Mensch kann diese Regler nur nutzen, wenn du sie mit cc(Nummer) in den Code einbaust (siehe MIDI-Regler in den Regeln).');
+  }
+  if (clock?.mode === 'extern') {
+    parts.push(`# MIDI-Clock: das Tempo kommt von einem externen Gerät${Number.isFinite(clock.bpm) ? ` (gerade ${clock.bpm} BPM)` : ''}\n` +
+      'Strudel folgt diesem Tempo, ein setcpm im Code wird ignoriert. Ändere das Tempo nie (auch nicht im Autopilot) und sag dem Menschen, ' +
+      'wenn er Tempo wünscht, dass er es am Gerät einstellen muss. Muster gehören ins 4/4-Raster ganzer Zyklen, damit sie zum Gerät passen.');
+  } else if (clock?.mode === 'intern') {
+    parts.push(`# MIDI-Clock: Strudel ist Master${Number.isFinite(clock.bpm) ? ` (gerade ${clock.bpm} BPM)` : ''}\n` +
+      'Strudel sendet seinen Takt an ein Gerät, das dem Tempo folgt. Ändere das Tempo nur, wenn der Mensch es will, und dann nicht abrupt.');
   }
   parts.push('# Eigene Samples des Menschen\n' + (samples?.length ? JSON.stringify(samples)
     : 'Keine geladen. s("smp1") bis s("smp5") nur verwenden, wenn hier welche stehen.'));

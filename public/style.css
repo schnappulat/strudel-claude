@@ -162,6 +162,10 @@ main { flex: 1; display: flex; min-height: 0; }
 .cc .bar { width: 70px; height: 6px; border-radius: 3px; background: #333; overflow: hidden; }
 .cc .bar i { display: block; height: 100%; background: #5bc0be; }
 .cc .v { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+#clock-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); }
+#clock-bar [hidden] { display: none; }
+#clock-offset { width: 5em; font: inherit; color: var(--text); background: #26262b; border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; }
+#clock-status { color: var(--text); font-variant-numeric: tabular-nums; }
 #sounds { padding: 4px 14px 10px; }
 #snd-list { max-height: 40vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
 #snd-list:empty { display: none; }

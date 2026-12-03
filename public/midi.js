@@ -9,6 +9,8 @@ const Midi = (() => {
   const listeners = new Set();
   let access = null;
   let selected = localStorage.getItem('midiInput') || ''; // '' = alle Geräte
+  let clockIn = ''; // Eingang, von dem Takt, Start und Stopp kommen ('' = keiner)
+  let onRealtime = null; // fn(status, zeitstempel) für 0xF8 (Takt), 0xFA (Start), 0xFB (Weiter), 0xFC (Stopp)
 
   const supported = typeof navigator !== 'undefined' && typeof navigator.requestMIDIAccess === 'function';
 
@@ -37,8 +39,30 @@ const Midi = (() => {
     // Ist das gewählte Gerät nicht angeschlossen, gelten vorübergehend alle (die Auswahl bleibt für später gemerkt)
     const only = devices().some((d) => d.id === selected) ? selected : '';
     for (const input of access.inputs.values()) {
-      input.onmidimessage = !only || input.id === only ? (e) => handle(e.data) : null;
+      const forCC = !only || input.id === only;
+      const forClock = !!clockIn && input.id === clockIn;
+      input.onmidimessage = forCC || forClock ? (e) => {
+        const status = e.data[0];
+        if (status >= 0xf8) { if (forClock && onRealtime) onRealtime(status, e.timeStamp); return; }
+        if (forCC) handle(e.data);
+      } : null;
     }
+  }
+
+  function outputs() {
+    return access ? [...access.outputs.values()].filter((o) => o.state !== 'disconnected').map((o) => ({ id: o.id, name: o.name || o.id })) : [];
+  }
+  // Meldung an einen Ausgang; timestamp in der Zeitbasis von performance.now() (weglassen = sofort)
+  function send(id, data, timestamp) {
+    const out = access?.outputs.get(id);
+    if (!out || out.state === 'disconnected') return false;
+    out.send(data, timestamp);
+    return true;
+  }
+  function setClockInput(id, fn) {
+    clockIn = id || '';
+    onRealtime = fn || null;
+    wire();
   }
 
   async function enable() {
@@ -75,7 +99,7 @@ const Midi = (() => {
   };
 
   return {
-    supported, enable, select, devices, seen, reset, get, handle,
+    supported, enable, select, devices, outputs, send, setClockInput, seen, reset, get, handle,
     onChange: (fn) => listeners.add(fn),
     get enabled() { return !!access; },
     get selected() { return selected; },

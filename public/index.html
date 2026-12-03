@@ -44,6 +44,11 @@
         <input type="range" id="change" min="1" max="5" step="1" value="2">
         <output id="change-out">klein</output>
       </label>
+      <label title="Schriftgröße im Code-Editor (wird gemerkt)">
+        Schrift
+        <input type="range" id="font-size" min="10" max="32" step="1" value="16">
+        <output id="font-out">16</output>
+      </label>
       <label title="Darf Claude selbst Samples aus der Bibliothek auswählen, schneiden und in die Slots laden?">
         Samples
         <select id="libaccess">
@@ -180,6 +185,7 @@
       <li><b>Autopilot:</b> Claude verändert das Stück regelmäßig von selbst, so stark, wie der Regler „Veränderung“ es vorgibt. Nach 30 Minuten ohne Eingabe schaltet er sich ab.</li>
       <li><b>Stil:</b> eine dauerhafte Stilvorgabe, z. B. „ambient“, „dub reggae“ oder „minimal techno hawtin“ (sag dort „perkussiv“, „acid“ oder „tief“) oder „acid techno“. Bei „ambient“ gibt es zusätzlich „Berliner Schule“ und „chill out“. Mit den Schiebereglern kannst du mehrere Stile mischen; der Stil mit dem größten Anteil gibt Tempo und Groove vor, die anderen färben. Schreib danach „bau das Startgerüst“, dann beginnt Claude ein passendes Stück.</li>
       <li><b>Veränderung:</b> wie stark der Autopilot die Musik pro Schritt verändert, von „kaum merklich“ bis „radikal“. Gilt auch für vage Wünsche wie „weiter“ oder „überrasch mich“.</li>
+      <li><b>Schrift:</b> Schriftgröße des Codes, wird im Browser gemerkt.</li>
       <li><b>Samples:</b> Legt fest, ob Claude selbst Klänge aus deiner Sample-Bibliothek holen darf: gar nicht, nur auf Anfrage im Chat oder auch im Autopilot.</li>
       <li><b>Modell:</b> gilt für deine Chat-Anfragen; der Autopilot hat ein eigenes Modell gleich neben seinem Intervall (Standard Haiku, schont das Kontingent). Sonnet ist der Standard. Haiku antwortet schneller und denkt einfacher, Opus ist gründlicher, braucht aber länger.</li>
     </ul>

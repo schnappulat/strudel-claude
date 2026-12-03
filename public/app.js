@@ -359,6 +359,16 @@ $('change').value = localStorage.getItem('change') || 2;
 const showChange = () => { $('change-out').textContent = CHANGE_LABELS[$('change').value]; };
 showChange();
 $('change').addEventListener('input', showChange);
+
+// Schriftgröße des Codes
+function applyFontSize(px) {
+  $('font-out').textContent = px;
+  editor()?.setFontSize(px);
+}
+$('font-size').value = localStorage.getItem('fontSize') || 16;
+$('font-out').textContent = $('font-size').value;
+$('font-size').addEventListener('input', () => applyFontSize(Number($('font-size').value)));
+$('font-size').addEventListener('change', () => localStorage.setItem('fontSize', $('font-size').value));
 $('change').addEventListener('change', () => localStorage.setItem('change', $('change').value));
 
 $('libaccess').value = localStorage.getItem('libAccess') || 'chat';
@@ -643,6 +653,7 @@ if (Midi.supported && localStorage.getItem('midiOn') === '1') {
   editor().setCode(START_CODE); // die Komponente übernimmt Code im HTML-Kommentar nicht zuverlässig
   editor().updateSettings({ ...repl.settings, isLineWrappingEnabled: true }); // lange Claude-Zeilen, schmale Handys
   await editor().prebaked;
+  applyFontSize(Number($('font-size').value)); // nach updateSettings, das die Größe zurücksetzen kann
   SamplePads.restore();
   initLibrary();
   Sounds.init();
